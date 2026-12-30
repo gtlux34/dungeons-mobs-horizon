@@ -4,9 +4,9 @@ use serde_json::Value;
 use std::collections::HashMap;
 type V=[f32;3];
 #[derive(Clone,Copy,Debug,Default)]
-pub struct Query{pub anim_time:f32,pub life_time:f32,pub ground_speed:f32,pub vine_length:f32}
+pub struct Query{pub anim_time:f32,pub life_time:f32,pub ground_speed:f32,pub vine_length:f32,pub travel_phase:Option<f32>}
 #[derive(Clone,Copy,Debug)]
-enum Instr{Num(f32),Q(u8),Add,Sub,Mul,Div,Neg,Cos,Clamp}
+enum Instr{Num(f32),Q(u8),Add,Sub,Mul,Div,Neg,Cos,Clamp,TravelProduct(u8,f32)}
 #[derive(Clone,Debug)]
 enum Expr{Constant(f32),Program(Vec<Instr>)}
 impl Expr{
@@ -20,13 +20,14 @@ impl Expr{
   if let Ok(n)=s.parse::<f32>(){if n.is_finite(){return Ok(Self::Constant(n));}}
   let mut p=Parser{s:s.as_bytes(),i:0,out:Vec::new(),depth:0};p.expr()?;p.ws();
   if p.i!=p.s.len()||p.out.len()>256{return Err(format!("invalid expression {s}"));}
-  Ok(Self::Program(p.out))
+  Ok(Self::Program(stabilize_travel_products(p.out)))
  }
  fn get(&self,q:Query)->f32{
   let Self::Program(ops)=self else{let Self::Constant(n)=self else{unreachable!()};return *n};
   let qs=[q.anim_time,q.life_time,q.ground_speed,q.vine_length];let mut stack=[0f32;256];let mut n=0;
   for op in ops{match *op{
    Instr::Num(v)=>{stack[n]=v;n+=1},Instr::Q(i)=>{stack[n]=qs[i as usize];n+=1},
+   Instr::TravelProduct(i,k)=>{stack[n]=q.travel_phase.unwrap_or(qs[i as usize]*q.ground_speed)*k;n+=1},
    Instr::Neg=>stack[n-1]=-stack[n-1],Instr::Cos=>stack[n-1]=stack[n-1].to_radians().cos(),
    Instr::Clamp=>{let hi=stack[n-1];let lo=stack[n-2];stack[n-3]=stack[n-3].max(lo).min(hi);n-=2},
    op=>{let b=stack[n-1];let a=stack[n-2];stack[n-2]=match op{Instr::Add=>a+b,Instr::Sub=>a-b,Instr::Mul=>a*b,Instr::Div=>if b==0.{0.}else{a/b},_=>unreachable!()};n-=1}
@@ -161,3 +162,32 @@ pub fn read(bytes:&[u8])->Result<HashMap<String,Clip>,String>{
  #[test]fn all_source_animations_report(){let root=crate::reference_path("animations");if !root.is_dir(){return;}let(mut passed,mut failed)=(0,Vec::new());for f in std::fs::read_dir(root).unwrap(){let f=f.unwrap();if f.path().extension().and_then(|e|e.to_str())!=Some("json"){continue;}match read(&std::fs::read(f.path()).unwrap()){Ok(a)=>{assert!(!a.is_empty());passed+=1},Err(e)=>failed.push(format!("{}: {e}",f.file_name().to_string_lossy()))}}println!("{passed} parsed; failures: {failed:?}");assert!(failed.is_empty());assert_eq!(passed,38);}
 }
 #[cfg(test)]mod rigid_contract_tests{use super::*;#[test]fn rigid_renderers_have_only_unit_scale_in_their_clips(){for file in ["drowned_necromancer","redstone_golem","geomancer","iceologer","necromancer","royal_guard","skeleton_vanguard","windcaller","wraith"]{let path=crate::reference_path(&format!("animations/{file}.animation.json"));if !path.is_file(){continue;}let bytes=std::fs::read(&path).unwrap_or_else(|e|panic!("{}: {e}",path.display()));for(name,clip)in read(&bytes).unwrap(){if file=="wraith"&&name=="wraith_teleport"{continue;}for bone in clip.tracks.keys(){for step in 0..=120{let t=clip.length*step as f32/120.;let q=Query{life_time:t,ground_speed:0.3,..Default::default()};let p=clip.bone(bone,t,q);assert!(p.scale.iter().all(|v|(*v-1.).abs()<1e-5),"{file}/{name}/{bone} t={t} scale={:?}",p.scale);}}}}}}
+// Source locomotion expressions multiply an ever-growing clock by instantaneous
+// velocity. Acceleration then resets the entire phase in one frame. Recognize
+// only that exact RPN product, retaining the original amplitude, offset,
+// speed factors, math and unrelated clocks. A source-only query can omit phase.
+fn stabilize_travel_products(ops:Vec<Instr>)->Vec<Instr>{
+ let mut out=Vec::with_capacity(ops.len());let mut i=0;
+ while i<ops.len(){
+  if let Some([Instr::Q(clock @ (0|1)),Instr::Q(2),Instr::Num(k),Instr::Mul,Instr::Mul])=ops.get(i..i+5){
+   out.push(Instr::TravelProduct(*clock,*k));i+=5;
+  }else{out.push(ops[i]);i+=1;}
+ }
+ out
+}
+#[cfg(test)]mod travel_tests{
+ use super::*;
+ #[test]fn equal_constant_velocity_and_continuity_when_speed_changes(){
+  let expr=Expr::compile(&Value::String("Math.cos(query.life_time * (query.ground_speed * 300)) * 25".into())).unwrap();
+  let mut q=Query{life_time:80.,ground_speed:0.2,..Default::default()};
+  let reference=expr.get(q);q.travel_phase=Some(16.);assert!((expr.get(q)-reference).abs()<0.0001);
+  q.ground_speed=0.0625;q.life_time+=0.05;q.travel_phase=Some(16.+0.0625*0.05);
+  let stable=expr.get(q);assert!((stable-reference).abs()<0.4);
+  q.travel_phase=None;assert!((expr.get(q)-reference).abs()>5.);
+ }
+ #[test]fn independent_clocks_and_amplitude_are_not_rewritten(){
+  let expr=Expr::compile(&Value::String("query.ground_speed * 10 + Math.cos(query.anim_time * 150)".into())).unwrap();
+  let q=Query{anim_time:1.,ground_speed:0.2,travel_phase:Some(19.),..Default::default()};
+  let mut p=q;p.travel_phase=None;assert_eq!(expr.get(q),expr.get(p));
+ }
+}

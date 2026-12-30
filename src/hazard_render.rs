@@ -20,10 +20,10 @@ fn load(h:&mut dyn ClientHost,k:Kind)->Option<Model>{
  log::debug!("DM hazard prepare {} animation",k.name());let clips=animation::read(&h.resource(PackType::ClientResources,&anim)?).ok()?;
  let mut chunks=Vec::new();
  let (handle,indices)=if matches!(k,Kind::Orb){
-  for (i,c) in geo_bake::split_hierarchy(&rig,4)?.into_iter().enumerate(){let handle=h.keep_model(&resource(&format!("dungeons_mobs:retained_{}_chunk_{i}",k.name()))?,&c.tree).ok()?;chunks.push(Chunk{handle,indices:c.indices,ancestors:c.ancestors});}
+  for (i,c) in geo_bake::split_hierarchy(&rig,4)?.into_iter().enumerate(){let handle=crate::geo_bake::keep_indexed(h,&resource(&format!("dungeons_mobs:retained_{}_chunk_{i}",k.name()))?,&c.tree).ok()?;chunks.push(Chunk{handle,indices:c.indices,ancestors:c.ancestors});}
   (None,(0..rig.geometry.bones.len() as u32).collect())
  }else{
-  let (tree,indices)=geo_bake::bake_hierarchy(&rig)?;let handle=h.keep_model(&resource(&format!("dungeons_mobs:retained_{}",k.name()))?,&tree).ok()?;(Some(handle),indices)
+  let (tree,indices)=geo_bake::bake_hierarchy(&rig)?;let handle=crate::geo_bake::keep_indexed(h,&resource(&format!("dungeons_mobs:retained_{}",k.name()))?,&tree).ok()?;(Some(handle),indices)
  };
  log::debug!("DM hazard prepared {}",k.name());if indices.len()>32{return None;} let sprites=match k{Kind::Mine=>vec!["dungeons_mobs:entity/redstone/redstone_mine".to_owned()],Kind::Fire=>(0..31).map(|i|format!("dungeons_mobs:entity/wraith_fire/wraith_fire_{i}")).collect(),Kind::Orb|Kind::BlastBullet=>(0..3).map(|i|format!("dungeons_mobs:entity/projectile/orb_projectile_{i}")).collect(),Kind::SummonSpot|Kind::MageSpot|Kind::IllusionerSpot=>vec!["dungeons_mobs:entity/necromancer_summon_spot".to_owned(),"dungeons_mobs:entity/mage_summon_spot".to_owned(),"dungeons_mobs:entity/illusioner_summon_spot".to_owned()],Kind::Cobweb=>vec!["dungeons_mobs:entity/projectile/web_projectile".to_owned()],Kind::WildfireSpot=>vec!["dungeons_mobs:entity/wildfire_summon_spot".to_owned()],Kind::TridentStorm=>vec!["dungeons_mobs:entity/trident_storm".to_owned()],Kind::IceCloud=>vec!["dungeons_mobs:entity/ice_chunk".to_owned()],Kind::GeomancerWall|Kind::GeomancerBomb=>["geomancer_wall","geomancer_bomb","geomancer_bomb_eyes_1","geomancer_bomb_eyes_2"].iter().map(|s|format!("dungeons_mobs:entity/constructs/{s}")).collect()}; Some(Model{handle,chunks,rig,clips,indices,sprites})
 }
@@ -34,7 +34,10 @@ impl EntityRenderer for Renderer{
   draw_at(self.0,e.age,e.yaw,e.pitch,d)
  }
 }
-pub fn draw_at(kind:Kind,age:f32,yaw:f32,pitch:f32,d:&mut dyn BlockEntityDrawContext)->Result<(),String>{
+pub fn draw_at(kind:Kind,age:f32,yaw:f32,pitch:f32,d:&mut dyn BlockEntityDrawContext)->Result<(),String>{draw_impl(kind,age,yaw,pitch,None,d)}
+/// The server phase selects the original clip; elapsed client ticks cannot invent a transition.
+pub fn draw_ice_phase(clip:&'static str,age:f32,yaw:f32,pitch:f32,d:&mut dyn BlockEntityDrawContext)->Result<(),String>{draw_impl(Kind::IceCloud,age,yaw,pitch,Some((clip,age.max(0.)/20.)),d)}
+fn draw_impl(kind:Kind,age:f32,yaw:f32,pitch:f32,ice_phase:Option<(&'static str,f32)>,d:&mut dyn BlockEntityDrawContext)->Result<(),String>{
  let Some(Some(c))=kind.cache().get()else{return Err("hazard hierarchy missing".into());};
   let (clip,time,sprite)=match kind{
    Kind::Mine=>{let (name,t)=if age<7.5{("animation.redstone_mine.activate",age/20.)}else if age>=244.{("animation.redstone_mine.deactivate",(age-244.)/20.)}else{("animation.redstone_mine.idle",age/20.)};
@@ -43,7 +46,7 @@ pub fn draw_at(kind:Kind,age:f32,yaw:f32,pitch:f32,d:&mut dyn BlockEntityDrawCon
    Kind::Orb|Kind::BlastBullet=>{if age<4.{return Ok(());}let (a,t)=if age>=f32::from(crate::necromancer_mechanics::ORB_VANISH_AT){("necromancer_orb_vanish",(age-200.)/20.)}else if matches!(kind,Kind::Orb)&&age<f32::from(crate::necromancer_mechanics::ORB_FORM){("necromancer_orb_form",age/20.)}else{("necromancer_orb_idle",age/20.)};(a,t,c.sprites[(age as usize/5)%3].as_str())},
    Kind::SummonSpot|Kind::MageSpot|Kind::IllusionerSpot=>("illusioner_summon_spot_summon",age/20.,c.sprites[if matches!(kind,Kind::MageSpot){1}else if matches!(kind,Kind::IllusionerSpot){2}else{0}].as_str()),
    Kind::Cobweb=>("web_projectile_idle",age/20.,c.sprites[0].as_str()),Kind::WildfireSpot=>("wildfire_summon_spot_summon",age/20.,c.sprites[0].as_str()),Kind::TridentStorm=>{if age<=1.{return Ok(());}("trident_storm_strike",age/20.,c.sprites[0].as_str())},
-   Kind::IceCloud=>{let (name,t)=if age>=200.{("ice_chunk_land",(age-200.)/20.)}else if age>=170.{("ice_chunk_idle",age/20.)}else if age>=145.{("ice_chunk_fall",(age-145.)/20.)}else if age>=40.{("ice_chunk_idle",(age-40.)/20.)}else{("ice_chunk_form",age/20.)};(name,t,c.sprites[0].as_str())},
+   Kind::IceCloud=>{let (name,t)=if let Some(phase)=ice_phase{phase}else if age>=200.{("ice_chunk_land",(age-200.)/20.)}else if age>=170.{("ice_chunk_idle",age/20.)}else if age>=145.{("ice_chunk_fall",(age-145.)/20.)}else if age>=40.{("ice_chunk_idle",(age-40.)/20.)}else{("ice_chunk_form",age/20.)};(name,t,c.sprites[0].as_str())},
    Kind::GeomancerWall|Kind::GeomancerBomb=>{let bomb=matches!(kind,Kind::GeomancerBomb);let (name,t)=if !bomb&&age>60.{("geomancer_pillar_disappear",(age-60.)/20.)}else if age<25.{("geomancer_pillar_appear",age.max(0.)/20.)}else{("geomancer_pillar_idle",(age-25.)/20.)};(name,t,c.sprites[if bomb{1}else{0}].as_str())}
   };
   let clip=c.clips.get(clip).ok_or("hazard animation missing")?;

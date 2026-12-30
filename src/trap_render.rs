@@ -1,7 +1,7 @@
 use mod_api::*;use crate::{animation,geo,geo_bake,visual_bridge::Visual};use std::{collections::HashMap,sync::OnceLock};
 struct Model{rig:geo::Rig,clips:HashMap<String,animation::Clip>,handle:KeptModel,indices:Vec<u32>}
 static MODEL:OnceLock<Option<Model>>=OnceLock::new();
-fn load(h:&mut dyn ClientHost)->Option<Model>{let rig=geo::read(&h.resource(PackType::ClientResources,&Identifier::parse("dungeons_mobs:geo/trap.geo.json").ok()?)?).ok()?;let clips=animation::read(&h.resource(PackType::ClientResources,&Identifier::parse("dungeons_mobs:animations/trap.animation.json").ok()?)?).ok()?;let(tree,indices)=geo_bake::bake_hierarchy(&rig)?;let handle=h.keep_model(&Identifier::parse("dungeons_mobs:retained_trap").ok()?,&tree).ok()?;Some(Model{rig,clips,handle,indices})}
+fn load(h:&mut dyn ClientHost)->Option<Model>{let rig=geo::read(&h.resource(PackType::ClientResources,&Identifier::parse("dungeons_mobs:geo/trap.geo.json").ok()?)?).ok()?;let clips=animation::read(&h.resource(PackType::ClientResources,&Identifier::parse("dungeons_mobs:animations/trap.animation.json").ok()?)?).ok()?;let(tree,indices)=geo_bake::bake_hierarchy(&rig)?;let handle=crate::geo_bake::keep_indexed(h,&Identifier::parse("dungeons_mobs:retained_trap").ok()?,&tree).ok()?;Some(Model{rig,clips,handle,indices})}
 pub fn prepare(h:&mut dyn ClientHost){if MODEL.get().is_none()&&h.local_player().is_some(){let _=MODEL.set(load(h));}}
 pub fn draw(kind:Visual,age:f32,yaw:f32,d:&mut dyn BlockEntityDrawContext)->Result<(),String>{
  let Some(Some(c))=MODEL.get()else{return Err("Trap model absent".into());};

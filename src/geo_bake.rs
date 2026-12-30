@@ -80,15 +80,25 @@ pub fn bake(rig:&Rig)->BakedRig{
 /// Evaluate a rigid animation against the original hierarchy, then flatten into absolute
 /// retained poses. Non-unit scale needs an exact matrix path; do not silently discard it.
 pub fn rigid_poses(rig:&Rig,clip:&crate::animation::Clip,t:f32,q:crate::animation::Query,head:Option<(&str,[f32;2])>,out:&mut[PartPose])->bool{
+    rigid_sampled_poses(rig,head,out,|_,name|clip.bone(name,t,q))
+}
+/// Compose each sampled local animation pose through the original hierarchy.
+pub fn rigid_sampled_poses(rig:&Rig,head:Option<(&str,[f32;2])>,out:&mut[PartPose],sample:impl FnMut(usize,&str)->crate::animation::Pose)->bool{
+    rigid_sampled_subset(rig,head,None,out,&rig.order,sample)
+}
+// The precomputed subset contains visible anchors and all their ancestors
+// in the original hierarchy order. Unused static thorns and hidden segments
+// need no per-frame animation or matrix evaluation.
+pub fn rigid_sampled_subset(rig:&Rig,head:Option<(&str,[f32;2])>,rotator:Option<(&str,[f32;2])>,out:&mut[PartPose],order:&[usize],mut sample:impl FnMut(usize,&str)->crate::animation::Pose)->bool{
     let g=&rig.geometry;if out.len()!=g.bones.len(){return false;}
     let mut world=[World::identity();255];
-    for &i in &rig.order{
-        let b=&g.bones[i];let anim=clip.bone(&b.name,t,q);
+    for &i in order{
+        let b=&g.bones[i];let anim=sample(i,&b.name);
         if anim.scale.iter().any(|s|(*s-1.).abs()>1e-5){return false;}
         let pivot=gx(b.pivot);
         let(parent,offset)=match rig.parents[i]{Some(p)=>(world[p],sub(pivot,gx(g.bones[p].pivot))),None=>(World::identity(),pivot)};
         let mut a=add(gr(b.rotation),gr(anim.rotation));
-        if let Some((name,r))=head{if b.name==name{a[0]+=r[0];a[1]+=r[1];}}
+        for (name,r) in [head,rotator].into_iter().flatten(){if b.name==name{a[0]+=r[0];a[1]+=r[1];}}
         world[i]=parent.child(add(offset,gx(anim.position)),a);out[i]=world[i].pose();
     }true
 }
@@ -107,8 +117,11 @@ pub fn uniform_root_poses(rig:&Rig,clip:&crate::animation::Clip,t:f32,q:crate::a
 /// visibility animation uses zero and interpolated uniform scales. Root scale
 /// is represented outside the model, so attachments retain the same transform.
 pub fn uniform_root_visibility_poses(rig:&Rig,clip:&crate::animation::Clip,t:f32,q:crate::animation::Query,head:Option<(&str,[f32;2])>,out:&mut[PartPose],hidden:&mut[bool])->Option<(usize,f32)>{
+ uniform_root_visibility_sampled_poses(rig,head,out,hidden,|_,name|clip.bone(name,t,q))
+}
+pub fn uniform_root_visibility_sampled_poses(rig:&Rig,head:Option<(&str,[f32;2])>,out:&mut[PartPose],hidden:&mut[bool],mut sample:impl FnMut(usize,&str)->crate::animation::Pose)->Option<(usize,f32)>{
  let g=&rig.geometry;if out.len()!=g.bones.len()||hidden.len()!=out.len(){return None;}let mut world=[World::identity();255];let mut scales=[1.;255];let mut root=None;
- for &i in &rig.order{let b=&g.bones[i];let anim=clip.bone(&b.name,t,q);if anim.scale.iter().any(|s|!s.is_finite()||(*s-anim.scale[0]).abs()>1e-5)||anim.scale[0]<0.{return None;}let v=anim.scale[0];let parent_scale=rig.parents[i].map_or(1.,|p|scales[p]);if rig.parents[i].is_none(){if root.is_some(){return None;}root=Some((i,v));scales[i]=1.;}else{scales[i]=parent_scale*v;}hidden[i]=scales[i]<=1e-5;
+ for &i in &rig.order{let b=&g.bones[i];let anim=sample(i,&b.name);if anim.scale.iter().any(|s|!s.is_finite()||(*s-anim.scale[0]).abs()>1e-5)||anim.scale[0]<0.{return None;}let v=anim.scale[0];let parent_scale=rig.parents[i].map_or(1.,|p|scales[p]);if rig.parents[i].is_none(){if root.is_some(){return None;}root=Some((i,v));scales[i]=1.;}else{scales[i]=parent_scale*v;}hidden[i]=scales[i]<=1e-5;
  let pivot=gx(b.pivot);let(parent,offset)=match rig.parents[i]{Some(p)=>(world[p],sub(pivot,gx(g.bones[p].pivot))),None=>(World::identity(),pivot)};let mut a=add(gr(b.rotation),gr(anim.rotation));if let Some((name,r))=head{if b.name==name{a[0]+=r[0];a[1]+=r[1];}}let off=add(offset,gx(anim.position)).map(|v|v*parent_scale);world[i]=parent.child(off,a);let mut p=world[i].pose();p.x_scale=scales[i];p.y_scale=scales[i];p.z_scale=scales[i];out[i]=p;
  }root
 }
@@ -164,8 +177,11 @@ pub fn apply_local_transform(d:&mut dyn BlockEntityDrawContext,p:PartPose){
  if [p.x_scale,p.y_scale,p.z_scale]!=[1.;3]{d.scale([p.x_scale,p.y_scale,p.z_scale]);}
 }
 pub fn local_poses(rig:&Rig,clip:&crate::animation::Clip,t:f32,q:crate::animation::Query,out:&mut[PartPose])->bool{
+ local_sampled_poses(rig,out,|_,name|clip.bone(name,t,q))
+}
+pub fn local_sampled_poses(rig:&Rig,out:&mut[PartPose],mut sample:impl FnMut(usize,&str)->crate::animation::Pose)->bool{
  let g=&rig.geometry;if g.bones.len()!=out.len(){return false;}
- for(i,b)in g.bones.iter().enumerate(){let a=clip.bone(&b.name,t,q);let off=add(sub(gx(b.pivot),rig.parents[i].map_or([0.;3],|p|gx(g.bones[p].pivot))),gx(a.position));let r=add(gr(b.rotation),gr(a.rotation));
+ for(i,b)in g.bones.iter().enumerate(){let a=sample(i,&b.name);let off=add(sub(gx(b.pivot),rig.parents[i].map_or([0.;3],|p|gx(g.bones[p].pivot))),gx(a.position));let r=add(gr(b.rotation),gr(a.rotation));
   let mut p=PartPose::offset_and_rotation(off[0],off[1],off[2],r[0],r[1],r[2]);
   p.x_scale=a.scale[0];p.y_scale=a.scale[1];p.z_scale=a.scale[2];if !p.is_finite(){return false;}out[i]=p;
  }true
@@ -247,5 +263,85 @@ mod grouping_tests {
  #[test]fn rest_pivot_and_cube_rotate(){
   let r=crate::geo::read(br#"{"minecraft:geometry":[{"description":{"identifier":"geometry.synthetic","texture_width":16,"texture_height":16},"bones":[{"name":"root","pivot":[0,0,0],"rotation":[0,0,90]},{"name":"child","parent":"root","pivot":[0,2,0],"cubes":[{"origin":[0,2,0],"size":[1,1,1],"pivot":[0,2,0],"rotation":[0,0,90],"uv":[0,0]}]}]}]}"#).unwrap();
   let b=bake(&r);let c=b.flat.get_child("child").unwrap();assert!((c.x+2.).abs()<0.0001&&c.y.abs()<0.0001);assert_eq!(c.polygons.len(),6);
+ }
+}
+
+/// GeckoLib's DefaultIllagerRenderer/SkeletonVanguardRenderer preRenderItem convention.
+/// Apply the animated hand's full world pose first, then the original local grip transform.
+/// Compose local item rotations into one rigid transform before calling the host.
+/// This avoids serializing six separate rotation operations for every held item.
+fn grip_world(p:PartPose,local:V)->World{
+    World{p:[p.x/16.,p.y/16.,p.z/16.],r:rot([p.x_rot,p.y_rot,p.z_rot])}.child([0.;3],local).child([0.;3],[-std::f32::consts::FRAC_PI_2,0.,0.])
+}
+fn draw_world(d:&mut dyn BlockEntityDrawContext,w:World){
+    d.translate(w.p);let r=euler(w.r);d.rotate_about([0.,0.,1.],r[2].to_degrees(),[0.;3]);d.rotate_about([0.,1.,0.],r[1].to_degrees(),[0.;3]);d.rotate_about([1.,0.,0.],r[0].to_degrees(),[0.;3]);
+}
+pub fn draw_biped_held_item(d:&mut dyn BlockEntityDrawContext,p:PartPose,local:[f32;3],stack:&ItemStack,id:u32,offhand:bool,shield:bool)->bool{
+    let mut w=grip_world(p,local);if shield{w=w.child([0.,0.125,if offhand{0.25}else{-0.25}],[0.,if offhand{std::f32::consts::PI}else{0.},0.]);}
+    d.push();draw_world(d,w);if p.x_scale!=1.{d.scale([p.x_scale;3]);}let ok=d.item(stack,ItemDisplayContext::ThirdPersonRightHand,None,id as i32);d.pop();ok
+}
+pub fn render_item_variant(h:&dyn ClientHost,item:&str,model:Option<&str>)->Option<ItemStack>{
+    let k=h.item_key(&Identifier::parse(item).ok()?)?;let mut stack=ItemStack::new(k,1)?;
+    if let Some(m)=model{let mut c=Compound::new();c.insert("minecraft:item_model".into(),Tag::String(m.into()));stack.set_components(c).ok()?;}
+    Some(stack)
+}
+/// Exact original off-hand shield transform: Geo renderer grip, vanilla 1.19.2
+/// third-person item display, ItemRenderer origin correction, then BEWLR reflection.
+/// Draw the original kept shield geometry directly; the Horizon item model was
+/// tuned for player display and is not a substitute for the Forge mob BEWLR.
+fn source_shield_world(p:PartPose,local:V,blocking:bool)->World{
+    use std::f32::consts::{PI,FRAC_PI_2,FRAC_PI_4};
+    let w=grip_world(p,local).child([0.,0.125,0.25],[0.,PI,0.]);
+    let w=if blocking{w.child([3.51/16.,11./16.,-2./16.],[FRAC_PI_4,0.,0.]).child([0.;3],[0.,3.*FRAC_PI_4,0.])}else{w.child([10./16.,6./16.,-4./16.],[0.,FRAC_PI_2,0.])};
+    w.child([-0.5,-0.5,-0.5],[0.;3])
+}
+pub fn draw_biped_source_shield(d:&mut dyn BlockEntityDrawContext,p:PartPose,local:[f32;3],model:KeptModel,tex:&str,blocking:bool,backing:Option<KeptModel>)->bool{
+    // Reflection S(1,-1,-1) is exactly an X half-turn. The shield tree's root
+    // is part 0. Submit its pose once rather than mutating the host draw stack.
+    let mut w=source_shield_world(p,local,blocking).child([0.;3],[std::f32::consts::PI,0.,0.]);w.p=w.p.map(|x|x*16.);
+    let overrides=[PartOverride::new(0,w.pose(),true)];
+    if let Some(b)=backing{let _=d.kept_model(b,&overrides,"dungeons_mobs:entity/solid_white",0x6dbe03);}
+    d.kept_model(model,&overrides,tex,0xffffff)
+}
+/// ExtendedGeoEntityRenderer.handleItemAndBlockBoneRendering first calls
+/// prepMatrixForBone, then translateAndRotateMatrixForBone. The hand bone's
+/// *local* rotation is therefore applied twice. The flattened PartPose has
+/// already applied it once; do NOT double the entire parent/world rotation.
+pub fn item_bone_local_rotation(rig:&Rig,clip:&crate::animation::Clip,bone:usize,t:f32,q:crate::animation::Query)->[f32;3]{item_bone_sample_rotation(rig,bone,clip.bone(&rig.geometry.bones[bone].name,t,q).rotation)}
+pub fn item_bone_sample_rotation(rig:&Rig,bone:usize,rotation:[f32;3])->[f32;3]{add(gr(rig.geometry.bones[bone].rotation),gr(rotation))}
+
+#[cfg(test)] mod grip_tests {
+    use super::*;
+    #[test] fn composed_rotation_preserves_matrices_and_grip(){
+        for i in 0..180 {let x=(i as f32*0.113).sin()*3.;let y=(i as f32*0.087).cos()*1.57;let z=(i as f32*0.197).sin()*2.;let p=PartPose::offset_and_rotation(4.,12.,-2.,x,y,z);let local=[y*0.7, -x*0.31, z*0.26];
+            for block in [false,true] {let w=source_shield_world(p,local,block);let decoded=rot(euler(w.r));for col in 0..3{for row in 0..3{assert!((decoded[col][row]-w.r[col][row]).abs()<2e-5);}}assert!(w.p.iter().all(|v|v.is_finite()));let mut root=w.child([0.;3],[std::f32::consts::PI,0.,0.]);root.p=root.p.map(|v|v*16.);let pose=root.pose();for point in [[-0.375,-0.6875,-0.125],[0.375,0.6875,-0.0625],[0.0625,-0.1875,0.3125]]{let a=add(w.p,matvec(w.r,[point[0],-point[1],-point[2]]));let b=add([pose.x/16.,pose.y/16.,pose.z/16.],matvec(rot([pose.x_rot,pose.y_rot,pose.z_rot]),point));for j in 0..3{assert!((a[j]-b[j]).abs()<2e-5);}}}
+        }
+    }
+}
+// Nightly 66610a2 indexed retained models: preserve exactly the same tree,
+// DFS indices, local poses, visibility, skip_draw, vertices and UV. If refused,
+// the preexisting legacy registration path is tried, without changing geometry.
+pub fn keep_indexed(h:&mut dyn ClientHost,id:&Identifier,tree:&ModelPart)->Result<KeptModel,KeptModelError>{
+ let parts=KeptModelPart::from_tree(tree);
+ match h.keep_model_parts(id,&parts){
+  Ok(model)=>Ok(model),
+  Err(error)=>{log::warn!("Dungeons Mobs indexed retained registration refused for {id}: {error:?}; using legacy tree");h.keep_model(id,tree)}
+ }
+}
+
+#[cfg(test)]
+mod indexed_retention_tests{
+ use super::*;
+ #[test]fn indexed_tree_keeps_deep_dfs_and_geometry(){
+  let mut m=MeshDefinition::new();let root=m.root();let mut last=root;
+  for i in 0..18{last=m.add_or_replace_child(last,&format!("joint{i}"),CubeListBuilder::create().add_box([1.,2.,3.],[2.,3.,4.]),PartPose::offset(i as f32,4.,-3.));}
+  let mut tree=LayerDefinition::create(m,64,64).bake_root();
+  let path=(0..18).map(|i|format!("joint{i}")).collect::<Vec<_>>().join("/");
+  let node=tree.get_part_mut(&path).unwrap();node.visible=false;node.skip_draw=true;node.x_rot=0.7;
+  let parts=KeptModelPart::from_tree(&tree);assert_eq!(parts.len(),tree.part_count() as usize);
+  let idx=tree.part_index(&path).unwrap() as usize;assert_eq!(idx,18);assert_eq!(parts[idx].parent,Some(17));
+  let node=tree.get_part(&path).unwrap();assert_eq!(parts[idx].pose,node.store_pose());assert_eq!(parts[idx].polygons,node.polygons);assert!(!parts[idx].visible);assert!(parts[idx].skip_draw);
+  let mut w=mod_api::wire::Writer::new();w.put(&parts);assert!(w.error().is_none());
+  let mut r=mod_api::wire::Reader::new(w.bytes());let roundtrip:Vec<KeptModelPart>=r.take().unwrap();assert_eq!(parts,roundtrip);
  }
 }

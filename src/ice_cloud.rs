@@ -14,7 +14,7 @@ static SAVE:AttachmentType<Saved>=AttachmentType{namespace:"dungeons_mobs",name:
 pub fn register(r:&mut dyn Registrar){r.declare_general_entity("ice_cloud",GeneralEntityCategory::Misc,2.,1.,GeneralSavePolicy::Save,true,6,1,1,&[]).expect("ice_cloud registration");}
 fn rand(s:&mut u64)->f64{*s=s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);((*s>>11)as f64+1.)/(1u64<<53)as f64}
 fn gauss(s:&mut u64)->f64{(-2.*rand(s).min(1.).ln()).sqrt()*(std::f64::consts::TAU*rand(s)).cos()}
-fn visual_age(c:rules::Clock)->i32{use rules::Phase::*;match c.phase{Form=>i32::from(c.age),Hover=>40+i32::from(c.age).min(100),Warn=>145+i32::from(c.age),Fall=>170+i32::from(c.age).min(29),Land=>200+i32::from(c.age),Done=>240}}
+fn visual_phase(c:rules::Clock)->(Visual,i32){use rules::Phase::*;let kind=match c.phase{Form=>Visual::IceForm,Hover=>Visual::IceHover,Warn=>Visual::IceWarn,Fall=>Visual::IceFall,Land|Done=>Visual::IceLand};(kind,i32::from(c.age))}
 fn dist(a:[f64;3],b:[f64;3])->f64{(a[0]-b[0]).hypot(a[1]-b[1]).hypot(a[2]-b[2])}
 fn sound(h:&mut dyn ServerHost,e:EntityRef,what:&str,volume:f32,seed:&mut u64){let pitch=((rand(seed)-rand(seed))*0.2+1.)as f32;let _=e.play_sound(h,what,volume,pitch);}
 fn land(h:&mut dyn ServerHost,e:EntityRef,level:LevelRef,p:[f64;3],s:&mut Saved,owner:Option<EntityRef>){
@@ -31,7 +31,7 @@ impl Clouds{
  pub fn join(&self,id:u32,k:&str){if k==KIND{self.active.lock().unwrap().insert(id,None);}}
  pub fn leave(&self,id:u32,k:&str,r:LeaveReason){if k==KIND{self.active.lock().unwrap().remove(&id);if let Some(v)=self.carriers.lock().unwrap().remove(&id){if r.should_destroy(){self.retire.lock().unwrap().push(v.e);}}}}
  pub fn clear(&self){self.active.lock().unwrap().clear();self.carriers.lock().unwrap().clear();self.retire.lock().unwrap().clear();}
- pub fn tracking(&self,h:&mut dyn ServerHost,event:&PlayerStartTrackingEvent){if event.kind!="minecraft:item_display"{return;}let id=self.carriers.lock().unwrap().iter().find_map(|(&id,c)|(c.e.id()==event.entity).then_some(id));if let(Some(id),Some(p))=(id,h.player(event.player)){if let Ok(s)=SAVE.get(h.attachments(),Holder::Entity(id)){visual_bridge::send_kind(h,p,event.entity,Visual::IceCloud,visual_age(s.clock));}}}
+ pub fn tracking(&self,h:&mut dyn ServerHost,event:&PlayerStartTrackingEvent){if event.kind!="minecraft:item_display"{return;}let id=self.carriers.lock().unwrap().iter().find_map(|(&id,c)|(c.e.id()==event.entity).then_some(id));if let(Some(id),Some(p))=(id,h.player(event.player)){if let Ok(s)=SAVE.get(h.attachments(),Holder::Entity(id)){let(k,a)=visual_phase(s.clock);visual_bridge::send_kind(h,p,event.entity,k,a);}}}
  pub fn nearby(&self,h:&dyn ServerHost,owner:u128,p:[f64;3])->bool{self.active.lock().unwrap().iter().filter(|(_,u)|**u==Some(owner)).any(|(&id,_)|h.entity(id).and_then(|e|e.position(h)).is_some_and(|q|(0..3).all(|i|(p[i]-q[i]).abs()<=20.)))}
  pub fn spawn(&self,h:&mut dyn ServerHost,level:LevelRef,owner:EntityRef,target:EntityRef)->Option<EntityRef>{
   let mut s=blank();let u=owner.known_uuid(h)?;s.owner=Some(u);s.target=target.known_uuid(h);let mut p=target.position(h)?;p[1]+=target.dimensions(h).map_or(1.8,|d|f64::from(d[1]))+3.;
@@ -65,7 +65,7 @@ impl Clouds{
    if p!=pos{let _=e.teleport_to(h,p,None);}
    let cached=self.carriers.lock().unwrap().get(&id).copied().filter(|v|matches!(h.entity_residency(v.e),EntityResidency::InPlace));
    let existing=cached.map(|v|v.e).or_else(||s.visual.and_then(|u|level.entity_by_uuid(h,EntityUuid(u))));
-   if let Some(v)=existing.or_else(||e.known_uuid(h).and_then(|u|visual_bridge::spawn_kind(h,level,p,Visual::IceCloud,u))){if cached.is_none_or(|c|c.pos!=p){let _=v.teleport_to(h,p,None);}s.visual=v.known_uuid(h);self.carriers.lock().unwrap().insert(id,Carrier{e:v,pos:p});if cached.is_none()||prior!=s.clock.phase||s.clock.age%10==0{visual_bridge::broadcast_kind(h,v,Visual::IceCloud,visual_age(s.clock));}}
+   if let Some(v)=existing.or_else(||e.known_uuid(h).and_then(|u|visual_bridge::spawn_kind(h,level,p,visual_phase(s.clock).0,u))){if cached.is_none_or(|c|c.pos!=p){let _=v.teleport_to(h,p,None);}s.visual=v.known_uuid(h);self.carriers.lock().unwrap().insert(id,Carrier{e:v,pos:p});if cached.is_none()||prior!=s.clock.phase||s.clock.age%10==0{let(k,a)=visual_phase(s.clock);visual_bridge::broadcast_kind(h,v,k,a);}}
    let _=SAVE.set(h.attachments(),holder,s);
   }
  }

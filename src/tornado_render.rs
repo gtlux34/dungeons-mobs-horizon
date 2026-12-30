@@ -9,7 +9,7 @@ fn load(h:&mut dyn ClientHost)->Option<Cache>{
  let rig=geo::read(&resource(h,"dungeons_mobs:geo/windcaller_tornado.geo.json")?).ok()?;
  let clips=animation::read(&resource(h,"dungeons_mobs:animations/windcaller_tornado.animation.json")?).ok()?;
  let refs:Vec<_>=clips.values().collect();let mut groups=Vec::new();let mut joints=Vec::new();
- for(i,g)in geo_bake::static_groups(&rig,&refs)?.into_iter().enumerate(){let handle=h.keep_model(&Identifier::parse(&format!("dungeons_mobs:tornado_group_{i}")).ok()?,&g.mesh).ok()?;for &idx in &g.chain{if !joints.contains(&idx){joints.push(idx);}}groups.push(Group{handle,chain:g.chain});}
+ for(i,g)in geo_bake::static_groups(&rig,&refs)?.into_iter().enumerate(){let handle=crate::geo_bake::keep_indexed(h,&Identifier::parse(&format!("dungeons_mobs:tornado_group_{i}")).ok()?,&g.mesh).ok()?;for &idx in &g.chain{if !joints.contains(&idx){joints.push(idx);}}groups.push(Group{handle,chain:g.chain});}
  log::debug!("Windcaller tornado {} static groups",groups.len());Some(Cache{rig,clips,groups,joints})
 }
 pub fn prepare(h:&mut dyn ClientHost){if CACHE.get().is_none()&&h.local_player().is_some(){let _=CACHE.set(load(h));}}

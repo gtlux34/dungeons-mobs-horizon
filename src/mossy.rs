@@ -32,7 +32,7 @@ impl Mossy{
  pub fn leave(&self,id:u32,kind:&str){if kind==KIND{self.active.lock().unwrap().remove(&id);self.retaliation.lock().unwrap().remove(&id);}else if kind=="minecraft:arrow"{self.arrows.lock().unwrap().remove(&id);}}
  pub fn clear(&self){self.active.lock().unwrap().clear();self.arrows.lock().unwrap().clear();self.hits.lock().unwrap().clear();self.retaliation.lock().unwrap().clear();}
  pub fn cancel_native_attack(&self,id:u32)->bool{self.authorized.load(Ordering::Relaxed)!=id&&self.active.lock().unwrap().contains_key(&id)}
- pub fn tracking(&self,h:&mut dyn ServerHost,e:&PlayerStartTrackingEvent){if e.kind!=KIND{return;}if let Some(s)=self.active.lock().unwrap().get(&e.entity).copied(){if let Some(p)=h.player(e.player){crate::caster_visual::send(h,p,e.entity,if s.windup>0{BOW_DRAW}else if s.bow{BOW_IDLE}else{0},s.windup);}}}
+ pub fn tracking(&self,h:&mut dyn ServerHost,e:&PlayerStartTrackingEvent){if e.kind!=KIND{return;}if let Some(s)=self.active.lock().unwrap().get(&e.entity).copied(){if let Some(p)=h.player(e.player){crate::caster_visual::send(h,p,e.entity,if s.windup>0{BOW_DRAW}else if s.bow{BOW_IDLE}else{0},if s.windup>0{s.windup}else{3});}}}
  pub fn damage(&self,ev:&LivingDamagePostEvent){
   if ev.container.health_damage()<=0.{return;}
   let victim=ev.entity as u32;if ev.source.causing>0&&self.active.lock().unwrap().contains_key(&victim){self.retaliation.lock().unwrap().insert(victim,ev.source.causing as u32);}
@@ -59,7 +59,7 @@ impl Mossy{
      if hit{if let(Some(l),Some(key))=(h.living(t),h.effect_key("minecraft:poison")){let n=poison(d);if n>0{let _=l.add_effect(h,&ActiveEffect::new(key,n,0,false,true,true));}}}s.cooldown=20;s.windup=0;
     }else{s.windup=0;}
    }}else{s.windup=0;}
-   if before_bow!=bow||(before==0)!=(s.windup==0)||s.sync==0{crate::caster_visual::broadcast(h,e,if s.windup>0{BOW_DRAW}else if bow{BOW_IDLE}else{0},s.windup);s.sync=10;}
+   if before_bow!=bow||(before==0)!=(s.windup==0)||s.sync==0{crate::caster_visual::broadcast(h,e,if s.windup>0{BOW_DRAW}else if bow{BOW_IDLE}else{0},if s.windup>0{s.windup}else if before>0{0}else{3});s.sync=10;}
    s.control.navigate(h,m,level,p,target,false,s.windup>0,Some(if bow{15.}else{1.5}));
    if let Some(x)=self.active.lock().unwrap().get_mut(&id){*x=s;}
   }

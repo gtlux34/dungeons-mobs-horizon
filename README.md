@@ -1,5 +1,15 @@
 # Dungeons Mobs - Horizon (development preview)
 
+## Development preview 0.1.0-dev.76 (December 30, 2026)
+
+Requires compatible Horizon Nightly `66610a21ef0f07dd79a9c333f58d96a10c3b4186` / game 26.4.1. This unofficial preview updates indexed retained model rendering, selected animation transitions and held equipment, and introduces the native hurt overlay for articulated models. The 32 original-to-this-port egg icons remain unchanged; the pinned external Forge resource JAR is unchanged and is not redistributed.
+
+Validation: 110 native tests; WASM check and official package build; 23 item IDs acquired; armor, colored trident flight, ensnare release and husk attributes checked. Six representative mobs displayed damage flash and recovery; Wildfire shield absorption was confirmed before its positive HP hit. Redstone Golem/Wraith front and back checked against the previous build. In an isolated Windows 48-mob 30-second capped A/B/B/A scene, baseline dev75.4 vs dev76 averaged 106.6/106.8 FPS, 54.1/57.4 FPS 1% low, 6.21/6.06% CPU, 9.60/11.70% GPU, 1138/1107 MiB resident and 2.17/2.02 ms model preparation. GPU and background load varied; these are scene-specific results, not a universal speedup. Full original-mod, raid, multiplayer and all animation parity are not claimed. Use a disposable test world.
+
+Package SHA-256: `889389f6eaf27cbd764889c9e533471a74a79207cc5ade8eae62c0d0f0671ded`. Built with official signed SDK and normal WASM group packer. License MIT; GeckoLib notices included. Original audio/art and JAR remain external.
+
+## Historical project notes
+
 Independent, unofficial Horizon port of [Dungeons Mobs 4.0.8-beta](https://github.com/Infamous-Misadventures/Dungeons-Mobs) (Minecraft 1.19.2). This is **not a complete port**. Original project by Infamous Misadventures and Patrigan; Horizon port by Gt La.
 
 ## Preview 0.1.0-dev.52.3

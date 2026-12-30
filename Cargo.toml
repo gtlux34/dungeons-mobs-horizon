@@ -1,6 +1,6 @@
 [package]
 name = "dungeons-mobs-horizon"
-version = "0.1.0-dev.52.3"
+version = "0.1.0-dev.76"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -12,10 +12,10 @@ crate-type = ["cdylib", "rlib"]
 log = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0.151"
-horizon-mod-api = { path = ".horizon/sdk/api-fbf/crates/horizon-mod-api" }
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 
 [package.metadata.horizon]
-sdk = "fbf1ec3bd1fa6b7749fb4e9c66f58f94a2e6c5b6"
+sdk = "66610a21ef0f07dd79a9c333f58d96a10c3b4186"
 
 
 
