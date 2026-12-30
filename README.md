@@ -1,5 +1,14 @@
 # Dungeons Mobs - Horizon (development preview)
 
+## 0.1.0-dev.76.1 — catalog URL correction
+
+Same Rust source, assets, data and original external JAR SHA-512 as dev.76. The normal signed SDK packer rebuilt the WASM after the version metadata change; archive comparison found only Cargo.toml, Cargo.lock, horizon-mod.toml and mod.wasm differences. The explicit URL now uses the direct allowed official `mediafilez.forgecdn.net` CDN host already used by accepted dev.52.8, avoiding the edge host redirect. No original JAR, art or audio bundled.
+
+Revalidated on signed Nightly 66610a2: all 23 item checks, armor/trident/ensnare smoke, Wildfire shield absorption (50 HP unchanged) and real damage (50→47 HP) with red flash. Active 48-mob 30s 120-cap benchmark: 108.15 FPS, 60.77 1% low, 6.36% CPU, 1136 MiB resident, preparation 2.34 ms; scene-specific single confirmation, comparable with earlier dev.76. No full parity claim. Compatible nightly required.
+
+SHA-256: 11c7c0066394f2f506b73211736b27491e3a6845de4546ebcef9582e4c7696e1.
+
+
 ## Development preview 0.1.0-dev.76 (December 30, 2026)
 
 Requires compatible Horizon Nightly `66610a21ef0f07dd79a9c333f58d96a10c3b4186` / game 26.4.1. This unofficial preview updates indexed retained model rendering, selected animation transitions and held equipment, and introduces the native hurt overlay for articulated models. The 32 original-to-this-port egg icons remain unchanged; the pinned external Forge resource JAR is unchanged and is not redistributed.

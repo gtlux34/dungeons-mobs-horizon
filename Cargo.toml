@@ -1,6 +1,6 @@
 [package]
 name = "dungeons-mobs-horizon"
-version = "0.1.0-dev.76"
+version = "0.1.0-dev.76.1"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -16,23 +16,3 @@ horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 
 [package.metadata.horizon]
 sdk = "66610a21ef0f07dd79a9c333f58d96a10c3b4186"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
