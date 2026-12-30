@@ -1,0 +1,1 @@
+{"template":"minecraft:zombie","width":0.6,"height":1.95,"shadow_radius":0.5,"attributes":{"minecraft:max_health":28,"minecraft:movement_speed":0.3,"minecraft:follow_range":16,"minecraft:attack_damage":6},"sounds":{"ambient":"dungeons_mobs:entity.mountaineer.idle","hurt":"dungeons_mobs:entity.mountaineer.hurt","death":"dungeons_mobs:entity.mountaineer.death"}}

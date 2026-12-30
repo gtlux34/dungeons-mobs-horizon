@@ -1,0 +1,1 @@
+{"textures":["dungeons_mobs:snowflake_0","dungeons_mobs:snowflake_1","dungeons_mobs:snowflake_2","dungeons_mobs:snowflake_3","dungeons_mobs:snowflake_4","dungeons_mobs:snowflake_5"],"horizon:behaviour":{"velocity":[0,0,0],"gravity":-0.1,"friction":0.75,"lifetime":10,"size":[0.125,0.125],"alpha":[1,1],"animation":"random"}}

@@ -1,0 +1,1 @@
+{"components":{"minecraft:max_damage":165,"minecraft:attribute_modifiers":[{"operation":"add_value","id":"dungeons_mobs:netherite_piglin_helmet","slot":"head","amount":2.0,"type":"minecraft:armor"}],"minecraft:item_model":"dungeons_mobs:netherite_piglin_helmet"},"template":"minecraft:netherite_helmet"}

@@ -1,0 +1,1 @@
+{"template":"minecraft:zombie","width":0.6,"height":1.95,"shadow_radius":0.3,"attributes":{"minecraft:max_health":24,"minecraft:movement_speed":0.25,"minecraft:follow_range":30},"sounds":{"ambient":"dungeons_mobs:entity.geomancer.idle","hurt":"dungeons_mobs:entity.geomancer.hurt","death":"dungeons_mobs:entity.geomancer.death"}}

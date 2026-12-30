@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:zombie",
+  "width": 0.6,
+  "height": 1.95,
+  "sounds": {
+    "ambient": "dungeons_mobs:entity.jungle_zombie.idle",
+    "hurt": "dungeons_mobs:entity.jungle_zombie.hurt",
+    "death": "dungeons_mobs:entity.jungle_zombie.death",
+    "step": "dungeons_mobs:entity.jungle_zombie.step"
+  }
+}

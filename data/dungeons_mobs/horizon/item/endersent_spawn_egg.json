@@ -1,0 +1,1 @@
+{"template":"minecraft:zombie_spawn_egg","components":{"minecraft:entity_data":{"id":"dungeons_mobs:endersent"},"minecraft:item_model":"dungeons_mobs:endersent_spawn_egg"}}

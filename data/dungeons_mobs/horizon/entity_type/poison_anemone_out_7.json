@@ -1,0 +1,1 @@
+{"shadow_radius":0.0,"template":"minecraft:zombie","width":1.5,"attributes":{"minecraft:movement_speed":0,"minecraft:knockback_resistance":1,"minecraft:max_health":25,"minecraft:attack_damage":0,"minecraft:follow_range":25},"height":11.25,"sounds":{"hurt":"dungeons_mobs:entity.poison_anemone.hurt","death":"dungeons_mobs:entity.poison_anemone.death"}}

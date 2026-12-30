@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:arrow","modifier":[{"type":"minecraft:set_count","count":{"type":"minecraft:uniform","min":0,"max":2}},{"type":"minecraft:enchanted_count_increase","count":{"type":"minecraft:uniform","min":0,"max":1},"enchantment":"minecraft:looting"}]}]},
+    {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:bone","modifier":[{"type":"minecraft:set_count","count":{"type":"minecraft:uniform","min":0,"max":2}},{"type":"minecraft:enchanted_count_increase","count":{"type":"minecraft:uniform","min":0,"max":1},"enchantment":"minecraft:looting"}]}]},
+    {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:tipped_arrow","modifier":[{"type":"minecraft:set_count","count":{"type":"minecraft:uniform","min":0,"max":1}},{"type":"minecraft:enchanted_count_increase","count":{"type":"minecraft:uniform","min":0,"max":1},"enchantment":"minecraft:looting","limit":1},{"type":"minecraft:set_components","components":{"minecraft:potion_contents":{"potion":"minecraft:poison"}}}]}],"condition":{"type":"minecraft:killed_by_player"}}
+  ],
+  "random_sequence":"dungeons_mobs:entities/mossy_skeleton"
+}

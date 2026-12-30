@@ -1,0 +1,1 @@
+{"template":"minecraft:creeper_spawn_egg","components":{"minecraft:entity_data":{"id":"dungeons_mobs:icy_creeper"},"minecraft:item_model":"dungeons_mobs:icy_creeper_spawn_egg"}}

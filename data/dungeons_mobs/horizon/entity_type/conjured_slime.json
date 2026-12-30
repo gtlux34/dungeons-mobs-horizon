@@ -1,0 +1,1 @@
+{"template":"minecraft:zombie","width":0.5202,"height":0.5202,"shadow_radius":0.26,"attributes":{"minecraft:max_health":1,"minecraft:movement_speed":0.3,"minecraft:attack_damage":1,"minecraft:follow_range":16},"sounds":{"hurt":"minecraft:entity.slime.hurt","death":"minecraft:entity.slime.death","step":"minecraft:entity.slime.squish"}}

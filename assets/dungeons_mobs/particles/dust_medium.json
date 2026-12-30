@@ -1,0 +1,1 @@
+{"textures":["dungeons_mobs:dust_0","dungeons_mobs:dust_1","dungeons_mobs:dust_2"],"horizon:behaviour":{"velocity":[0,0,0],"alpha":[1,0],"gravity":0.04,"animation":"random","size":[0.35,0.35],"lifetime":40,"friction":0.95}}

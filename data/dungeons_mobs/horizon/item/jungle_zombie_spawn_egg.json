@@ -1,0 +1,1 @@
+{"template":"minecraft:zombie_spawn_egg","components":{"minecraft:entity_data":{"id":"dungeons_mobs:jungle_zombie"},"minecraft:item_model":"dungeons_mobs:jungle_zombie_spawn_egg"}}

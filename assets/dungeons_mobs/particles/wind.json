@@ -1,0 +1,1 @@
+{"textures":["dungeons_mobs:wind_0","dungeons_mobs:wind_1","dungeons_mobs:wind_2"],"horizon:behaviour":{"animation":"random","gravity":0,"alpha":[1,0],"size":[0.22,0.22],"friction":0.75,"lifetime":22,"velocity":[0,0,0]}}

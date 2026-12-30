@@ -1,0 +1,13 @@
+/reference/
+/.horizon/
+/target/
+/dist/
+/test-run/
+*.jar
+*.hmod
+*.log
+
+/reference-java/*
+!/reference-java/visual-harness/
+/reference-java/visual-harness/*
+!/reference-java/visual-harness/src/

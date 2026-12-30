@@ -1,0 +1,1 @@
+{"template":"minecraft:skeleton_spawn_egg","components":{"minecraft:entity_data":{"id":"dungeons_mobs:sunken_skeleton"},"minecraft:item_model":"dungeons_mobs:sunken_skeleton_spawn_egg"}}

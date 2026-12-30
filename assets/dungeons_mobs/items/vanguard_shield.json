@@ -1,0 +1,1 @@
+{"model":{"type":"minecraft:condition","on_false":{"model":"dungeons_mobs:item/vanguard_shield","type":"minecraft:model"},"on_true":{"model":"dungeons_mobs:item/vanguard_shield_blocking","type":"minecraft:model"},"property":"minecraft:using_item"}}

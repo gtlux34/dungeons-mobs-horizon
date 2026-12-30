@@ -1,0 +1,1 @@
+{"template":"minecraft:zombie_spawn_egg","components":{"minecraft:entity_data":{"id":"dungeons_mobs:wildfire"},"minecraft:item_model":"dungeons_mobs:wildfire_spawn_egg"}}

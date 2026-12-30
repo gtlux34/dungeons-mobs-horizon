@@ -1,0 +1,1 @@
+{"shadow_radius":0.0,"template":"minecraft:zombie","width":1.5,"attributes":{"minecraft:movement_speed":0,"minecraft:knockback_resistance":1,"minecraft:max_health":15,"minecraft:attack_damage":0},"height":24.75,"sounds":{"hurt":"dungeons_mobs:entity.quick_growing_vine.hurt","death":"dungeons_mobs:entity.quick_growing_vine.death"}}
